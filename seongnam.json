@@ -1,0 +1,388 @@
+{
+    "mappings": {
+        "properties": {
+            "id": {
+                "type": "keyword"
+            },
+            "hostName": {
+                "type": "text",
+                "analyzer": "pro10_kr",
+                "search_analyzer": "pro10_search"
+            },
+            "hostUrl": {
+                "type": "text",
+                "analyzer": "whitespace"
+            },
+            "url": {
+                "type": "text",
+                "analyzer": "whitespace"
+            },
+            "subject": {
+                "type": "text",
+                "analyzer": "pro10_kr",
+                "search_analyzer": "pro10_search",
+                "fields": {
+                    "exact": {
+                        "type": "text",
+                        "analyzer": "standard_analyzer",
+                        "search_analyzer": "standard_analyzer"
+                    },
+                    "ngram": {
+                        "type": "text",
+                        "analyzer": "ngram_analyzer",
+                        "search_analyzer": "whitespace_analyzer"
+                    }
+                }
+            },
+            "body": {
+                "type": "text",
+                "analyzer": "pro10_kr",
+                "search_analyzer": "pro10_search",
+                "term_vector": "with_positions_offsets",
+                "fields": {
+                    "exact": {
+                        "type": "text",
+                        "analyzer": "standard_analyzer",
+                        "search_analyzer": "standard_analyzer"
+                    }
+                }
+            },
+            "body_vec" : {
+                "type": "knn_vector",
+                "dimension": 1536,
+                "space_type": "l2",
+                "mode": "on_disk",
+                "compression_level": "32x",
+                "method": {
+                    "name": "hnsw",
+                    "engine": "faiss",
+                    "parameters": {
+                        "m": 32,
+                        "ef_construction": 512,
+                        "ef_search":256
+                    }
+                }
+            },
+            "writer": {
+                "type": "text",
+                "analyzer": "ngram_analyzer",
+                "search_analyzer": "whitespace_analyzer"
+            },
+            "dept": {
+                "type": "text",
+                "analyzer": "ngram_analyzer",
+                "search_analyzer": "whitespace_analyzer"
+            },
+            "contact": {
+                "type": "text",
+                "analyzer": "whitespace"
+            },
+            "regdate": {
+                "type": "date",
+                "format": "yyyyMMddHHmmss||yyyyMMdd",
+                "ignore_malformed": true
+            },
+            "baseUrl": {
+                "type": "text",
+                "analyzer": "whitespace"
+            },
+            "1depth": {
+                "type": "keyword"
+            },
+            "2depth": {
+                "type": "keyword"
+            },
+            "3depth": {
+                "type": "keyword"
+            },
+            "file": {
+                "type": "nested",
+                "properties": {
+                    "fileid": {
+                        "type": "text",
+                        "analyzer": "whitespace"
+                    },
+                    "fileext": {
+                        "type": "text",
+                        "analyzer": "whitespace"
+                    },
+                    "fileurl": {
+                        "type": "text",
+                        "analyzer": "whitespace"
+                    },
+                    "filename": {
+                        "type": "text",
+                        "analyzer": "ngram_analyzer",
+                        "search_analyzer": "ngram_search_analyzer",
+                        "fields": {
+                            "exact": {
+                                "type": "text",
+                                "analyzer": "standard_analyzer",
+                                "search_analyzer": "standard_search_analyzer"
+                            },
+                            "korean": {
+                                "type": "text",
+                                "analyzer": "pro10_kr",
+                                "search_analyzer": "pro10_search"
+                            }
+                        }
+                    },
+                    "filecontent": {
+                        "type": "text",
+                        "analyzer": "pro10_kr",
+                        "search_analyzer": "pro10_search",
+                        "term_vector": "with_positions_offsets",
+                        "fields": {
+                            "exact": {
+                                "type": "text",
+                                "analyzer": "standard_analyzer",
+                                "search_analyzer": "standard_search_analyzer"
+                            }
+                        }
+                    }
+                }
+            },
+            "embedField": {
+                "type": "text",
+                "analyzer": "pro10_kr",
+                "search_analyzer": "pro10_search"
+            },
+            "embedField_vec" : {
+                "type": "knn_vector",
+                "dimension": 3072,
+                "space_type": "l2",
+                "mode": "on_disk",
+                "compression_level": "32x",
+                "method": {
+                    "name": "hnsw",
+                    "engine": "faiss",
+                    "parameters": {
+                        "m": 32,
+                        "ef_construction": 512,
+                        "ef_search":256
+                    }
+                }
+            }
+        }
+    },
+    "settings": {
+        "knn": true,
+        "knn.algo_param.ef_search": 100,
+        "index": {
+            "number_of_shards": 5,
+            "auto_expand_replicas": "0-1",
+            "max_ngram_diff": 20,
+            "max_result_window": 5000000,
+            "max_inner_result_window": 1000,
+            "blocks": {
+                "read_only_allow_delete": null
+            }
+        },
+        "analysis": {
+            "filter": {
+                "edge_filter": {
+                    "type": "edge_ngram",
+                    "min_gram": "1",
+                    "max_gram": "20"
+                },
+                "ngram_filter": {
+                    "type": "ngram",
+                    "min_gram": "2",
+                    "max_gram": "20"
+                },
+                "1gram_filter": {
+                    "type": "ngram",
+                    "min_gram": "1",
+                    "max_gram": "20"
+                }
+            },
+            "char_filter": {
+                "remove_special_char_filter": {
+                    "type": "pattern_replace",
+                    "pattern": "[^가-힣xfe0-9a-zA-Z\\s]",
+                    "replacement": ""
+                },
+                "replace_special_char_filter": {
+                    "type": "pattern_replace",
+                    "pattern": "[^가-힣xfe0-9a-zA-Z\\s]",
+                    "replacement": " "
+                },
+                "remove_whitespace_filter": {
+                    "type": "pattern_replace",
+                    "pattern": " ",
+                    "replacement": ""
+                }
+            },
+            "analyzer": {
+                "edge_analyzer": {
+                    "filter": [
+                        "lowercase"
+                    ],
+                    "tokenizer": "edge_ngram"
+                },
+                "path_hierarchy": {
+                    "filter": [
+                        "lowercase"
+                    ],
+                    "tokenizer": "path_hierarchy"
+                },
+                "pattern_analyzer": {
+                    "filter": [
+                        "lowercase"
+                    ],
+                    "tokenizer": "my_pattern"
+                },
+                "ngram_analyzer": {
+                    "filter": [
+                        "lowercase",
+                        "trim"
+                    ],
+                    "tokenizer": "my_ngram"
+                },
+                "ngram_search_analyzer": {
+                    "filter": [
+                        "lowercase",
+                        "pro10_searchstopwords"
+                    ],
+                    "tokenizer": "whitespace"
+                },
+                "1gram_analyzer": {
+                    "filter": [
+                        "lowercase",
+                        "1gram_filter"
+                    ],
+                    "tokenizer": "my_whitespace"
+                },
+                "1gram_search_analyzer": {
+                    "filter": [
+                        "lowercase",
+                        "pro10_searchstopwords"
+                    ],
+                    "tokenizer": "whitespace"
+                },
+                "keyword_analyzer": {
+                    "filter": [
+                        "lowercase"
+                    ],
+                    "tokenizer": "my_keyword"
+                },
+                "reverse_ngram_analyzer": {
+                    "filter": [
+                        "lowercase",
+                        "reverse",
+                        "edge_filter",
+                        "reverse"
+                    ],
+                    "tokenizer": "standard"
+                },
+                "front_ngram_analyzer": {
+                    "filter": [
+                        "lowercase",
+                        "edge_filter"
+                    ],
+                    "tokenizer": "standard"
+                },
+                "reverse_ngram_sc_ws_analyzer": {
+                    "filter": [
+                        "lowercase",
+                        "reverse",
+                        "edge_filter",
+                        "reverse"
+                    ],
+                    "char_filter": [
+                        "remove_special_char_filter",
+                        "remove_whitespace_filter"
+                    ],
+                    "tokenizer": "standard"
+                },
+                "front_ngram_sc_ws_analyzer": {
+                    "filter": [
+                        "lowercase",
+                        "edge_filter"
+                    ],
+                    "char_filter": [
+                        "remove_special_char_filter",
+                        "remove_whitespace_filter"
+                    ],
+                    "tokenizer": "standard"
+                },
+                "standard_analyzer": {
+                    "filter": [
+                        "lowercase",
+                        "trim"
+                    ],
+                    "tokenizer": "my_standard"
+                },
+                "standard_search_analyzer": {
+                    "filter": [
+                        "lowercase",
+                        "trim", 
+                        "pro10_searchstopwords"
+                    ],
+                    "tokenizer": "my_standard"
+                },
+                "whitespace_analyzer": {
+                    "filter": [
+                        "lowercase",
+                        "trim"
+                    ],
+                    "tokenizer": "my_whitespace"
+                },
+                "ngram_sc_ws_analyzer": {
+                    "filter": [
+                        "lowercase",
+                        "ngram_filter"
+                    ],
+                    "char_filter": [
+                        "remove_special_char_filter",
+                        "remove_whitespace_filter"
+                    ],
+                    "tokenizer": "standard"
+                }
+            },
+            "tokenizer": {
+                "my_standard": {
+                    "type": "standard",
+                    "max_token_length": "30"
+                },
+                "my_whitespace": {
+                    "type": "whitespace",
+                    "max_token_length": "30"
+                },
+                "path_hierarchy": {
+                    "delimiter": "\\",
+                    "type": "path_hierarchy"
+                },
+                "my_pattern": {
+                    "pattern": "\\\\",
+                    "type": "pattern"
+                },
+                "my_keyword": {
+                    "type": "keyword",
+                    "max_token_length": "30"
+                },
+                "edge_ngram": {
+                    "token_chars": [
+                        "letter",
+                        "digit",
+                        "punctuation"
+                    ],
+                    "min_gram": "1",
+                    "type": "edge_ngram",
+                    "max_gram": "20"
+                },
+                "my_ngram": {
+                    "token_chars": [
+                        "letter",
+                        "digit",
+                        "punctuation"
+                    ],
+                    "max_token_length": "30",
+                    "min_gram": "2",
+                    "type": "ngram",
+                    "max_gram": "20"
+                }
+            }
+        }
+    }
+}
