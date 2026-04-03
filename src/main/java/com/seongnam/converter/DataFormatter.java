@@ -89,9 +89,10 @@ public class DataFormatter {
     public ObjectNode format(JsonNode source) {
         ObjectNode result = objectMapper.createObjectNode();
         
-        // 1. DOCID → id
+        // 1. DOCID → id, _id
         String docId = getStringValue(source, "DOCID");
         result.put("id", docId);
+        result.put("_id", docId);
         
         // 2. title → subject
         String title = replaceHtmlEntities(getStringValue(source, "title"));
