@@ -10,7 +10,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
-import java.util.*;
+import java.util.List;
 import java.util.stream.Stream;
 
 /**
@@ -26,23 +26,15 @@ import java.util.stream.Stream;
  */
 public class JsonToJsonlConverter {
 
-    // 필수 필드 목록 (_id는 DOCID 기반으로 별도 생성)
-    private static final List<String> REQUIRED_FIELDS = List.of(
-            "_id", "title", "content", "content_mkdown", "date", "menu_nm_path", "menu_url", "ALIAS"
-    );
-
-    // 원본 필드 → 필수 필드 매핑 (원본의 필드명이 다를 경우 변환)
-    private static final Map<String, String> FIELD_MAPPING = Map.of(
-            "DATE", "date"
-    );
-
     private final ObjectMapper objectMapper;
+    private final DataFormatter dataFormatter;
     private int totalFiles = 0;
     private int totalRecords = 0;
 
     public JsonToJsonlConverter() {
         this.objectMapper = new ObjectMapper();
         this.objectMapper.disable(SerializationFeature.INDENT_OUTPUT);
+        this.dataFormatter = new DataFormatter();
     }
 
     public static void main(String[] args) {
@@ -162,49 +154,18 @@ public class JsonToJsonlConverter {
     }
 
     /**
-     * 레코드를 정규화: _id 생성 + 필드 매핑 적용 + 필수 필드 보장
+     * 레코드를 정규화: DataFormatter를 사용하여 필드 변환 수행
      *
-     * 1. DOCID 값으로 _id 필드를 별도 생성 (Elasticsearch 색인용)
-     * 2. 원본 필드 중 매핑 대상(DATE→date)은 변환하여 추가
-     * 3. 나머지 원본 필드는 그대로 유지 (DOCID 포함)
-     * 4. 필수 필드가 없으면 빈 문자열로 추가
+     * DataFormatter가 처리하는 변환:
+     * 1. DOCID → id, _id
+     * 2. content → body (telno 포함 시 전화번호 추가)
+     * 3. content_mkdown → embedField
+     * 4. mdfr_dt → regdate
+     * 5. menu_url → url (hostUrl + menu_url)
+     * 6. menu_nm_path → hostName, 1depth, 2depth, 3depth
+     * 7. HTML 엔티티 → 실제 기호 변환
      */
     private ObjectNode normalizeRecord(ObjectNode original) {
-        ObjectNode result = objectMapper.createObjectNode();
-
-        // _id 필드 생성: DOCID 값을 기반으로
-        if (original.has("DOCID")) {
-            result.put("_id", original.get("DOCID").asText());
-        }
-
-        // 매핑 대상 원본 필드명 집합 (이 필드들은 원본 키로는 출력하지 않음)
-        Set<String> mappedSourceFields = FIELD_MAPPING.keySet();
-
-        // 1단계: 매핑된 필드 먼저 추가 (date를 앞쪽에 배치)
-        for (Map.Entry<String, String> entry : FIELD_MAPPING.entrySet()) {
-            String sourceField = entry.getKey();
-            String targetField = entry.getValue();
-            if (original.has(sourceField)) {
-                result.set(targetField, original.get(sourceField));
-            }
-        }
-
-        // 2단계: 원본의 나머지 필드를 그대로 복사 (매핑 원본 필드는 제외)
-        Iterator<String> fieldNames = original.fieldNames();
-        while (fieldNames.hasNext()) {
-            String fieldName = fieldNames.next();
-            if (!mappedSourceFields.contains(fieldName)) {
-                result.set(fieldName, original.get(fieldName));
-            }
-        }
-
-        // 3단계: 필수 필드가 누락된 경우 빈 문자열로 추가
-        for (String requiredField : REQUIRED_FIELDS) {
-            if (!result.has(requiredField)) {
-                result.put(requiredField, "");
-            }
-        }
-
-        return result;
+        return dataFormatter.format(original);
     }
 }
