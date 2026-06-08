@@ -89,10 +89,19 @@ public class DataFormatter {
     public ObjectNode format(JsonNode source) {
         ObjectNode result = objectMapper.createObjectNode();
         
-        // 1. DOCID → id, _id
+        // id 관련 필드만 있는지 확인 (삭제용)
+        if (isDeleteMode(source)) {
+            String idValue = extractIdValue(source);
+            result.put("_id", idValue);
+            return result;
+        }
+        
+        // 색인용: 기존 변환 로직
+        // 1. DOCID, ALIAS → id, _id (ALIAS + DOCID)
         String docId = getStringValue(source, "DOCID");
+        String alias = getStringValue(source, "ALIAS");
         result.put("id", docId);
-        result.put("_id", docId);
+        result.put("_id", alias + "_" + docId);
         
         // 2. title → subject
         String title = replaceHtmlEntities(getStringValue(source, "title"));
@@ -164,6 +173,9 @@ public class DataFormatter {
         } else {
             result.putArray("file"); // 빈 배열
         }
+        
+        // 12. ALIAS
+        result.put("ALIAS", alias);
         
         return result;
     }
@@ -254,5 +266,58 @@ public class DataFormatter {
             return "";
         }
         return fieldNode.asText();
+    }
+    
+    /**
+     * 삭제 모드인지 확인 (id 관련 필드만 있는 경우)
+     * id 관련 필드: DOCID, docID, docid, id, ID, _id 등 (대소문자 무관)
+     */
+    private boolean isDeleteMode(JsonNode source) {
+        int fieldCount = 0;
+        var fields = source.fieldNames();
+        while (fields.hasNext()) {
+            String fieldName = fields.next();
+            fieldCount++;
+            // id 관련 필드가 아니면 삭제 모드 아님
+            if (!isIdField(fieldName)) {
+                return false;
+            }
+        }
+        // 필드가 있고 모두 id 관련 필드면 삭제 모드
+        return fieldCount > 0;
+    }
+    
+    /**
+     * id 관련 필드인지 확인 (대소문자 무관)
+     */
+    private boolean isIdField(String fieldName) {
+        String lower = fieldName.toLowerCase();
+        return lower.equals("id") || lower.equals("_id") || 
+               lower.equals("docid") || lower.contains("id");
+    }
+    
+    /**
+     * id 값 추출 (DOCID, docID, docid, id, ID, _id 등에서)
+     */
+    private String extractIdValue(JsonNode source) {
+        // 우선순위: _id > DOCID > docid > id (대소문자 무관)
+        String[] priorityFields = {"_id", "DOCID", "docID", "DocId", "docid", "ID", "Id", "id"};
+        
+        for (String field : priorityFields) {
+            if (source.has(field) && !source.get(field).isNull()) {
+                return source.get(field).asText();
+            }
+        }
+        
+        // 우선순위에 없으면 id를 포함하는 첫 번째 필드 값 반환
+        var fields = source.fieldNames();
+        while (fields.hasNext()) {
+            String fieldName = fields.next();
+            if (fieldName.toLowerCase().contains("id")) {
+                return source.get(fieldName).asText();
+            }
+        }
+        
+        return "";
     }
 }

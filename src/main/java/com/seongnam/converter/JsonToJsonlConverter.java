@@ -8,6 +8,9 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.*;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CharsetEncoder;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.List;
@@ -111,16 +114,29 @@ public class JsonToJsonlConverter {
     /**
      * 단일 JSON 파일을 JSONL로 변환
      * JSON 배열을 스트리밍 방식으로 읽어 메모리 효율적으로 처리
+     * - 읽기: malformed 바이트 → REPLACE (오류 무시)
+     * - 쓰기: unmappable 문자 → REPLACE (오류 무시)
      */
     private void processFile(Path inputFile, Path outputFile) throws IOException {
         System.out.printf("처리 중: %s%n", inputFile);
         int recordCount = 0;
 
+        // 읽기 시 깨진 바이트 대체 처리
+        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPLACE)
+                .onUnmappableCharacter(CodingErrorAction.REPLACE);
+
+        // 쓰기 시 인코딩 불가 문자 대체 처리
+        CharsetEncoder encoder = StandardCharsets.UTF_8.newEncoder()
+                .onMalformedInput(CodingErrorAction.REPLACE)
+                .onUnmappableCharacter(CodingErrorAction.REPLACE);
+
         JsonFactory factory = objectMapper.getFactory();
 
         try (JsonParser parser = factory.createParser(
-                     new InputStreamReader(new FileInputStream(inputFile.toFile()), StandardCharsets.UTF_8));
-             BufferedWriter writer = Files.newBufferedWriter(outputFile, StandardCharsets.UTF_8)) {
+                     new InputStreamReader(new FileInputStream(inputFile.toFile()), decoder));
+             BufferedWriter writer = new BufferedWriter(
+                     new OutputStreamWriter(new FileOutputStream(outputFile.toFile()), encoder))) {
 
             // 배열 시작 토큰 '[' 건너뛰기
             JsonToken token = parser.nextToken();
