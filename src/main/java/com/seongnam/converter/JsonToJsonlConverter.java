@@ -69,6 +69,8 @@ public class JsonToJsonlConverter {
             throw new FileNotFoundException("입력 경로를 찾을 수 없습니다: " + input);
         }
 
+        String defaultCollectionAlias = resolveCollectionAlias(input);
+
         if (Files.isRegularFile(input)) {
             // 단일 파일 처리
             if (!input.toString().toLowerCase().endsWith(".json")) {
@@ -76,7 +78,7 @@ public class JsonToJsonlConverter {
             }
             Files.createDirectories(output);
             Path outputFile = output.resolve(input.getFileName().toString());
-            processFile(input, outputFile);
+            processFile(input, outputFile, defaultCollectionAlias);
         } else if (Files.isDirectory(input)) {
             // 디렉토리 처리 - 하위 폴더 구조 유지
             try (Stream<Path> paths = Files.walk(input)) {
@@ -95,9 +97,10 @@ public class JsonToJsonlConverter {
                     // 입력 기준 상대 경로 계산 → 출력에도 동일 구조 유지
                     Path relativePath = input.relativize(jsonFile);
                     Path outputFile = output.resolve(relativePath);
+                    String collectionAlias = resolveCollectionAlias(input, relativePath);
 
                     Files.createDirectories(outputFile.getParent());
-                    processFile(jsonFile, outputFile);
+                    processFile(jsonFile, outputFile, collectionAlias);
                 }
             }
         } else {
@@ -117,7 +120,7 @@ public class JsonToJsonlConverter {
      * - 읽기: malformed 바이트 → REPLACE (오류 무시)
      * - 쓰기: unmappable 문자 → REPLACE (오류 무시)
      */
-    private void processFile(Path inputFile, Path outputFile) throws IOException {
+    private void processFile(Path inputFile, Path outputFile, String collectionAlias) throws IOException {
         System.out.printf("처리 중: %s%n", inputFile);
         int recordCount = 0;
 
@@ -144,7 +147,7 @@ public class JsonToJsonlConverter {
                 // 단일 객체인 경우
                 if (token == JsonToken.START_OBJECT) {
                     ObjectNode node = objectMapper.readTree(parser);
-                    ObjectNode normalized = normalizeRecord(node);
+                    ObjectNode normalized = normalizeRecord(node, collectionAlias);
                     writer.write(objectMapper.writeValueAsString(normalized));
                     writer.newLine();
                     recordCount++;
@@ -156,7 +159,7 @@ public class JsonToJsonlConverter {
                 // 배열 내 각 객체를 순차적으로 읽기
                 while (parser.nextToken() == JsonToken.START_OBJECT) {
                     ObjectNode node = objectMapper.readTree(parser);
-                    ObjectNode normalized = normalizeRecord(node);
+                    ObjectNode normalized = normalizeRecord(node, collectionAlias);
                     writer.write(objectMapper.writeValueAsString(normalized));
                     writer.newLine();
                     recordCount++;
@@ -181,7 +184,33 @@ public class JsonToJsonlConverter {
      * 6. menu_nm_path → hostName, 1depth, 2depth, 3depth
      * 7. HTML 엔티티 → 실제 기호 변환
      */
-    private ObjectNode normalizeRecord(ObjectNode original) {
-        return dataFormatter.format(original);
+    private ObjectNode normalizeRecord(ObjectNode original, String collectionAlias) {
+        return dataFormatter.format(original, collectionAlias);
+    }
+
+    private String resolveCollectionAlias(Path input) {
+        Path aliasPath = Files.isRegularFile(input) ? input.getParent() : input;
+        if (aliasPath == null || aliasPath.getFileName() == null) {
+            return "";
+        }
+        return aliasPath.getFileName().toString();
+    }
+
+    private String resolveCollectionAlias(Path inputRoot, Path relativePath) {
+        if (relativePath != null && relativePath.getNameCount() > 1) {
+            String firstPath = relativePath.getName(0).toString();
+            if (isModeFolder(firstPath)) {
+                if (relativePath.getNameCount() > 2) {
+                    return relativePath.getName(1).toString();
+                }
+            } else {
+                return firstPath;
+            }
+        }
+        return resolveCollectionAlias(inputRoot);
+    }
+
+    private boolean isModeFolder(String folderName) {
+        return "static".equalsIgnoreCase(folderName) || "dynamic".equalsIgnoreCase(folderName);
     }
 }

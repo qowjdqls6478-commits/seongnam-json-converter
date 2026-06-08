@@ -87,12 +87,20 @@ public class DataFormatter {
      * @return 변환된 JSON 노드
      */
     public ObjectNode format(JsonNode source) {
+        return format(source, "");
+    }
+
+    public ObjectNode format(JsonNode source, String collectionAlias) {
         ObjectNode result = objectMapper.createObjectNode();
         
         // id 관련 필드만 있는지 확인 (삭제용)
         if (isDeleteMode(source)) {
             String idValue = extractIdValue(source);
-            result.put("_id", idValue);
+            if (hasOpenSearchId(source)) {
+                result.put("_id", idValue);
+            } else {
+                result.put("_id", buildDocumentId(collectionAlias, idValue));
+            }
             return result;
         }
         
@@ -295,6 +303,16 @@ public class DataFormatter {
         return lower.equals("id") || lower.equals("_id") || 
                lower.equals("docid") || lower.contains("id");
     }
+
+    private boolean hasOpenSearchId(JsonNode source) {
+        var fields = source.fieldNames();
+        while (fields.hasNext()) {
+            if ("_id".equalsIgnoreCase(fields.next())) {
+                return true;
+            }
+        }
+        return false;
+    }
     
     /**
      * id 값 추출 (DOCID, docID, docid, id, ID, _id 등에서)
@@ -319,5 +337,25 @@ public class DataFormatter {
         }
         
         return "";
+    }
+
+    /**
+     * OpenSearch _id 생성. 삭제 데이터처럼 ALIAS가 없는 경우 collection 폴더명을 prefix로 사용한다.
+     */
+    private String buildDocumentId(String alias, String docId) {
+        if (docId == null || docId.isEmpty()) {
+            return "";
+        }
+
+        if (alias == null || alias.isEmpty()) {
+            return docId;
+        }
+
+        String prefix = alias + "_";
+        if (docId.startsWith(prefix)) {
+            return docId;
+        }
+
+        return prefix + docId;
     }
 }
